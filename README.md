@@ -26,7 +26,7 @@ The exact dependencies are managed via `pyproject.toml`, which includes `fastapi
 
 1. Clone this repository:
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/winux125/mnist-server
    cd mnist
    ```
 
