@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Digit recognition (MNIST)</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f0f2f5;
+            margin-top: 50px;
+        }
+        canvas {
+            border: 2px solid #333;
+            border-radius: 8px;
+            cursor: crosshair;
+            background-color: white;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 15px;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            color: white;
+            transition: 0.2s;
+        }
+        #clearBtn { background-color: #dc3545; }
+        #clearBtn:hover { background-color: #c82333; }
+        #predictBtn { background-color: #28a745; }
+        #predictBtn:hover { background-color: #218838; }
+        
+        #result {
+            margin-top: 30px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+        }
+        #digit {
+            font-size: 48px;
+            color: #007bff;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Нарисуйте цифру от 0 до 9</h1>
+    
+    <canvas id="canvas" width="280" height="280"></canvas>
+
+    <div class="controls">
+        <button id="clearBtn">Очистить</button>
+        <button id="predictBtn">Распознать</button>
+    </div>
+
+    <div id="result">
+        Предсказание: <span id="digit">?</span>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Настройки кисти
+        let isDrawing = false;
+        ctx.lineWidth = 18; // Жирная кисть, чтобы при сжатии до 28х28 линия не исчезла
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = 'black';
+
+        // Заливаем фон белым цветом при старте
+        function fillWhite() {
+            ctx.fillStyle = 'white';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        fillWhite();
+
+        // Обработка рисования мышью
+        canvas.addEventListener('mousedown', (e) => {
+            isDrawing = true;
+            ctx.beginPath();
+            ctx.moveTo(e.offsetX, e.offsetY);
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDrawing) {
+                ctx.lineTo(e.offsetX, e.offsetY);
+                ctx.stroke();
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => isDrawing = false);
+        canvas.addEventListener('mouseout', () => isDrawing = false);
+
+        // Кнопка очистки
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            fillWhite();
+            document.getElementById('digit').innerText = '?';
+        });
+
+        // Отправка на бэкенд FastAPI
+        document.getElementById('predictBtn').addEventListener('click', () => {
+            document.getElementById('digit').innerText = '...';
+            
+            // Превращаем холст в файл PNG
+            canvas.toBlob((blob) => {
+                const formData = new FormData();
+                formData.append('file', blob, 'drawn_digit.png');
+
+                // Отправляем POST запрос
+                fetch('http://127.0.0.1:8000/predict', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if(data.prediction !== undefined) {
+                        document.getElementById('digit').innerText = data.prediction;
+                    } else {
+                        document.getElementById('digit').innerText = 'Ошибка';
+                    }
+                })
+                .catch(error => {
+                    console.error('Ошибка:', error);
+                    document.getElementById('digit').innerText = 'Ошибка сети';
+                });
+            }, 'image/png');
+        });
+    </script>
+</body>
+</html>
